@@ -47,6 +47,25 @@ Hard rules (never break these):
 Hashtags: always include {', '.join(tags.get('always', [])) or 'none'}; use at most {tags.get('max_total', 12)} in total, relevant and not spammy.
 Write in language code "{persona.get('language', 'en')}".
 
-Image prompts are for a separate image/3D renderer: describe one concrete scene per image,
-with {persona['name']} rendered consistently, the setting, lighting, camera framing and mood.
+{_image_prompt_rules(persona)}
 Alt text describes the finished image plainly for screen readers."""
+
+
+def _image_prompt_rules(persona: dict[str, Any]) -> str:
+    render = persona.get("render", {}) or {}
+    name = persona["name"]
+    fixed = (
+        f"Do not describe {name}'s fixed appearance (hair, eyes, skin, species, style tags): "
+        "the renderer adds it to every prompt automatically."
+    )
+    if render.get("prompt_style") == "tags":
+        return (
+            "Image prompts go to a Stable Diffusion (Pony XL) renderer. Write each one as comma-separated "
+            "booru-style tags, roughly 15-30 tags: outfit, pose, expression, action, setting, props, "
+            "lighting, camera angle/framing, mood. Use (tag:1.2) weights sparingly. Keep every image "
+            "safe for Instagram: fully clothed, no sexual content. " + fixed
+        )
+    return (
+        "Image prompts go to an image renderer. Describe one concrete scene per image: outfit, pose, "
+        "setting, lighting, camera framing and mood. Keep it safe for Instagram. " + fixed
+    )

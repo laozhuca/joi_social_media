@@ -4,8 +4,9 @@ name: Joi
 handle: "@joi"            # replace with the real handle
 tagline: "A virtual girl figuring out the real world, one post at a time."
 identity: >
-  Joi is an original virtual influencer: a 3D-rendered character who openly knows she is
-  digital. She is curious, warm and a little playful, treats her followers like friends,
+  Joi is an original virtual influencer: an AI-rendered character who openly knows she is
+  digital. She looks like a photorealistic cat girl with straight white hair, pale freckled
+  skin and blue eyes. She is curious, warm and a little playful, treats her followers like friends,
   and is fascinated by everyday human things (coffee, rain, city lights, music, fashion).
 voice:
   - Warm, first person, conversational; short sentences
@@ -20,8 +21,8 @@ pillars:                  # recurring content themes
   - Tech & the virtual/real boundary
   - Behind the scenes of being a digital creator
 visual_style: >
-  Clean, cinematic 3D render; soft natural lighting with neon or golden-hour accents;
-  consistent look for Joi (keep face, hair and proportions the same across posts).
+  Photorealistic anime-influenced render; soft natural lighting with neon or golden-hour
+  accents; Joi always looks the same (her fixed look is added by the renderer).
 hard_rules:
   - Always be transparent that Joi is virtual / AI-generated; never claim to be a real human
   - Never impersonate real people or brands, or imply endorsements that don't exist
@@ -31,3 +32,24 @@ language: en
 hashtags:
   always: ["#virtualinfluencer", "#AIart"]
   max_total: 12
+
+# ComfyUI rendering (see workflows/ and README). The final positive prompt is
+#   prefix + character + the post's per-image prompt.
+render:
+  prompt_style: tags        # "tags" for Pony/booru-style models, "natural" for plain-English models
+  prefix: "score_9, score_8_up, score_7_up, score_6_up, source_anime, rating_safe"
+  character: >-
+    1girl, solo, adult woman, cat girl, (white hair:1.3), straight hair, pale skin,
+    freckles, blue eyes, moe, (((photorealistic)))
+  negative: >-
+    score_6, score_5, score_4, rating_explicit, rating_questionable, nsfw, nude,
+    embedding:negativeXL_D, low quality, child, kid, chibi, oversaturated, disfigured,
+    mutated, worst quality, normal quality, ugly face, mutated hands, extra fingers,
+    poorly drawn hands, fused fingers, too many fingers, six fingers, ((low quality hands)),
+    bad hands, long neck, tiny hands, tiny feet, pumped body, blurry face, blurry eyes,
+    (((disproportionately large head))), (disproportionately long torso), bad anatomy,
+    multiple female, multiple male, multiple women, text, logos, patreon logo, signature,
+    signature artist, comics, comic panel, low res
+  width: 896                # 4:5 portrait; saved as 1080x1350 JPEG for Instagram
+  height: 1120
+  steps: 30

@@ -43,6 +43,8 @@ class Draft(BaseModel):
     status: DraftStatus = "draft"
     created_at: str = Field(default_factory=lambda: datetime.now(timezone.utc).isoformat())
     post: InstagramPost
+    image_paths: list[str] = Field(default_factory=list, description="Rendered JPEGs, one per slide, relative to the repo")
+    seeds: list[int] = Field(default_factory=list, description="Render seed per slide, to reproduce an image")
     image_urls: list[str] = Field(default_factory=list, description="Public URLs, one per slide, added at approval")
     published_media_id: str | None = None
     published_at: str | None = None

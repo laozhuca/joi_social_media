@@ -1,7 +1,7 @@
 # Optional weekly plan used by `joi generate --calendar`.
 - theme: "Monday morning coffee ritual, even though Joi can't taste it"
   format: single_image
-- theme: "Outfit of the day: rainy city streetwear"
+- theme: "Outfit of the day: sunny city streetwear"
   format: carousel
   slides: 3
 - theme: "Three songs on Joi's playlist this week"

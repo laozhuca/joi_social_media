@@ -35,7 +35,7 @@ cp .env.example .env   # then fill in the Instagram values and export them
 1. Generate drafts:
 
 ```bash
-joi generate --theme "Rainy night in the city, Joi watching the neon" --format single_image
+joi generate --theme "Sunday brunch on a sunny terrace" --format single_image
 ```
 
 ```bash

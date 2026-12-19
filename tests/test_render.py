@@ -97,6 +97,7 @@ def test_prompt_composition_keeps_joi_consistent_and_safe():
     assert prompt.endswith("barista apron, coffee shop, morning light")
     assert "nsfw" in s.negative and "child" in s.negative and (s.width, s.height) == (896, 1120)
     assert "booru-style tags" in build_system_prompt(load_persona())
+    assert "rain" in s.negative and "turn such a theme into a sunny version" in build_system_prompt(load_persona())
 
 
 def test_render_end_to_end_against_fake_comfyui(comfy, tmp_path):

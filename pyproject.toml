@@ -1,0 +1,27 @@
+[project]
+name = "joi-social"
+version = "0.1.0"
+description = "Generate and publish social media content for Joi, a virtual influencer. Instagram first."
+requires-python = ">=3.10"
+dependencies = [
+  "anthropic>=2.23",
+  "pydantic>=2",
+  "pyyaml>=6",
+  "requests>=2.31",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8"]
+
+[project.scripts]
+joi = "joi_social.cli:main"
+
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]

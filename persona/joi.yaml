@@ -49,7 +49,8 @@ render:
     bad hands, long neck, tiny hands, tiny feet, pumped body, blurry face, blurry eyes,
     (((disproportionately large head))), (disproportionately long torso), bad anatomy,
     multiple female, multiple male, multiple women, text, logos, patreon logo, signature,
-    signature artist, comics, comic panel, low res
+    signature artist, comics, comic panel, low res,
+    brand logo, trademark, starbucks, brand name
   width: 896                # 4:5 portrait; saved as 1080x1350 JPEG for Instagram
   height: 1120
   steps: 30

@@ -1,4 +1,7 @@
-"""Render Joi's images with ComfyUI through its HTTP API.
+"""Render Joi's images with ComfyUI through its HTTP API: a local/self-hosted server or Comfy Cloud.
+
+Comfy Cloud (COMFYUI_URL=https://cloud.comfy.org) uses the same API under /api, an API key in
+the X-API-Key header (COMFYUI_API_KEY), and only the models in its library or your account.
 
 A workflow is a ComfyUI graph exported in API format ("Save (API)" in the ComfyUI menu).
 Any input whose whole value is one of these placeholders is filled in per image:
@@ -48,6 +51,7 @@ class RenderSettings:
     url: str = field(default_factory=lambda: os.environ.get("COMFYUI_URL", "http://127.0.0.1:8188"))
     workflow: Path = field(default_factory=lambda: Path(os.environ.get("COMFYUI_WORKFLOW", DEFAULT_WORKFLOW)))
     reference_image: str | None = field(default_factory=lambda: os.environ.get("JOI_REFERENCE_IMAGE") or None)
+    api_key: str | None = field(default_factory=lambda: os.environ.get("COMFYUI_API_KEY") or None)
     prefix: str = ""
     character: str = ""
     width: int = 896
@@ -86,7 +90,10 @@ class ComfyUIRenderer:
     def __init__(self, settings: RenderSettings | None = None, session: requests.Session | None = None):
         self.s = settings or RenderSettings()
         self.base = self.s.url.rstrip("/")
+        self.cloud = "cloud.comfy.org" in self.base
+        self.api = f"{self.base}/api" if self.cloud else self.base
         self.http = session or requests.Session()
+        self.headers = {"X-API-Key": self.s.api_key} if self.s.api_key else {}
         self.client_id = uuid.uuid4().hex
         try:
             self.workflow = json.loads(Path(self.s.workflow).read_text(encoding="utf-8"))
@@ -102,7 +109,12 @@ class ComfyUIRenderer:
 
     def _get(self, path: str, **params) -> requests.Response:
         try:
-            return self._check(self.http.get(f"{self.base}{path}", params=params, timeout=60), f"GET {path}")
+            resp = self.http.get(f"{self.api}{path}", params=params, headers=self.headers, timeout=60,
+                                 allow_redirects=False)
+            if resp.status_code in (301, 302, 303, 307, 308) and resp.headers.get("Location"):
+                # Comfy Cloud redirects downloads to a signed storage URL: fetch it without our API key.
+                resp = self.http.get(resp.headers["Location"], timeout=120)
+            return self._check(resp, f"GET {path}")
         except requests.ConnectionError as e:
             raise ComfyUIError(f"Cannot reach ComfyUI at {self.base}. Is it running? ({e})") from e
 
@@ -116,8 +128,8 @@ class ComfyUIRenderer:
             raise ComfyUIError("This workflow needs {{reference_image}}: set JOI_REFERENCE_IMAGE to a picture of Joi")
         path = Path(self.s.reference_image)
         with open(path, "rb") as f:
-            resp = self.http.post(f"{self.base}/upload/image", files={"image": (path.name, f, "image/png")},
-                                  data={"overwrite": "true"}, timeout=120)
+            resp = self.http.post(f"{self.api}/upload/image", files={"image": (path.name, f, "image/png")},
+                                  data={"overwrite": "true"}, headers=self.headers, timeout=120)
         body = self._check(resp, "upload").json()
         self._reference_name = f"{body['subfolder']}/{body['name']}" if body.get("subfolder") else body["name"]
         return self._reference_name
@@ -133,25 +145,44 @@ class ComfyUIRenderer:
 
     def queue(self, workflow: dict) -> str:
         try:
-            resp = self.http.post(f"{self.base}/prompt", json={"prompt": workflow, "client_id": self.client_id}, timeout=60)
+            resp = self.http.post(f"{self.api}/prompt", json={"prompt": workflow, "client_id": self.client_id},
+                                  headers=self.headers, timeout=60)
         except requests.ConnectionError as e:
             raise ComfyUIError(f"Cannot reach ComfyUI at {self.base}. Is it running? ({e})") from e
+        if resp.status_code == 402:
+            raise ComfyUIError("Comfy Cloud says the account is out of credits (HTTP 402)")
         body = self._check(resp, "queue").json()
         if body.get("node_errors"):
             raise ComfyUIError(f"ComfyUI rejected the workflow: {body['node_errors']}")
         return body["prompt_id"]
 
+    @staticmethod
+    def _images(outputs: dict) -> list[dict]:
+        return [img for out in (outputs or {}).values() for img in out.get("images", [])
+                if img.get("type") == "output"]
+
     def wait(self, prompt_id: str) -> list[dict]:
         """Wait for a queued prompt and return its output image records."""
         deadline = time.monotonic() + self.s.timeout
-        while time.monotonic() < deadline:
+        while self.cloud and time.monotonic() < deadline:
+            job = self._get(f"/jobs/{prompt_id}").json()
+            status = job.get("status")
+            if status == "completed":
+                images = self._images(job.get("outputs"))
+                if not images:
+                    raise ComfyUIError(f"Job {prompt_id} finished without saving an image (needs a SaveImage node)")
+                return images
+            if status in ("failed", "error", "cancelled"):
+                err = job.get("execution_error") or job.get("error_message") or status
+                raise ComfyUIError(f"Comfy Cloud job {prompt_id} {status}: {err}")
+            time.sleep(self.s.poll_interval)
+        while not self.cloud and time.monotonic() < deadline:
             entry = self._get(f"/history/{prompt_id}").json().get(prompt_id)
             if entry:
                 status = entry.get("status", {})
                 if status.get("status_str") == "error":
                     raise ComfyUIError(f"ComfyUI failed on prompt {prompt_id}: {status.get('messages')}")
-                images = [img for out in entry.get("outputs", {}).values() for img in out.get("images", [])
-                          if img.get("type") == "output"]
+                images = self._images(entry.get("outputs"))
                 if images:
                     return images
                 if status.get("completed"):

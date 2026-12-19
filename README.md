@@ -95,6 +95,19 @@ Draft files are plain JSON, so you can edit a caption by hand before you approve
 through its HTTP API: it queues the workflow, waits for it, downloads the result and saves a
 1080×1350 (4:5) JPEG for Instagram.
 
+**Comfy Cloud:** set `COMFYUI_URL=https://cloud.comfy.org` and `COMFYUI_API_KEY` (from
+platform.comfy.org → Profile → API Keys). Comfy Cloud can only use models in its library or
+uploaded to your account:
+- The library has `pony-diffusion-v6-xl` and `sdxl_vae`. It doesn't have the duchaiten checkpoint,
+  the custom LoRAs or `negativeXL_D`, so upload those to your account first. Comfy Cloud imports
+  directly from Civitai or Hugging Face links.
+- Until then, `workflows/joi_ponyv6_cloud_preview_api.json` renders the same prompts and sampler settings
+  on Pony V6 without LoRAs:
+
+```bash
+COMFYUI_WORKFLOW=workflows/joi_ponyv6_cloud_preview_api.json joi render <draft-id>
+```
+
 **Default workflow:** `workflows/joi_ponyxl_api.json` is built from Joi's reference
 ComfyUI graph. It needs these files in your ComfyUI `models/` folders:
 

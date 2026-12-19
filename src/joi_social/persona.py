@@ -63,9 +63,12 @@ def _image_prompt_rules(persona: dict[str, Any]) -> str:
             "Image prompts go to a Stable Diffusion (Pony XL) renderer. Write each one as comma-separated "
             "booru-style tags, roughly 15-30 tags: outfit, pose, expression, action, setting, props, "
             "lighting, camera angle/framing, mood. Use (tag:1.2) weights sparingly. Keep every image "
-            "safe for Instagram: fully clothed, no sexual content. " + fixed
+            "safe for Instagram: fully clothed, no sexual content. Props and clothes are unbranded "
+            "(write e.g. 'plain white paper cup'); never name real brands, logos or real people. No low-angle or from-below shots with skirts or "
+            "dresses; for shoe/detail shots, crop tightly to the detail. " + fixed
         )
     return (
         "Image prompts go to an image renderer. Describe one concrete scene per image: outfit, pose, "
-        "setting, lighting, camera framing and mood. Keep it safe for Instagram. " + fixed
+        "setting, lighting, camera framing and mood. Keep it safe for Instagram, with unbranded props "
+        "and no real brands, logos or people. " + fixed
     )

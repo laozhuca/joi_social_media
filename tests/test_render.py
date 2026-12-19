@@ -145,3 +145,61 @@ def test_cli_render_then_approve_with_base_url(comfy, tmp_path, monkeypatch):
     assert cli.main(base + ["render", "d1", "--slide", "2", "--seed", "5"]) == 0
     d = store.load("d1")
     assert d.status == "draft" and d.seeds[1] == 5 and d.image_urls == []
+
+
+class FakeCloud(BaseHTTPRequestHandler):
+    """Comfy Cloud flavor: /api prefix, /api/jobs/<id>, /api/view redirecting to signed storage."""
+
+    seen: list = []
+
+    def log_message(self, *a):
+        pass
+
+    def _send(self, code, body=b"", headers=()):
+        self.send_response(code)
+        for k, v in headers:
+            self.send_header(k, v)
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+    def do_POST(self):
+        FakeCloud.seen.append((self.path, self.headers.get("X-API-Key")))
+        self.rfile.read(int(self.headers["Content-Length"]))
+        self._send(200, json.dumps({"prompt_id": "job1", "node_errors": {}}).encode())
+
+    def do_GET(self):
+        FakeCloud.seen.append((self.path, self.headers.get("X-API-Key")))
+        if self.path.startswith("/api/jobs/job1"):
+            body = {"id": "job1", "status": "completed", "outputs": {"9": {"images": [
+                {"filename": "abc.png", "subfolder": "", "type": "output"}]}}}
+            return self._send(200, json.dumps(body).encode())
+        if self.path.startswith("/api/view"):
+            return self._send(302, headers=[("Location", f"http://127.0.0.1:{self.server.server_port}/signed/abc.png")])
+        if self.path.startswith("/signed/"):
+            buf = io.BytesIO()
+            Image.new("RGB", (896, 1120)).save(buf, "PNG")
+            return self._send(200, buf.getvalue())
+        self._send(404)
+
+
+def test_comfy_cloud_flow_keeps_key_off_storage_redirect(tmp_path, monkeypatch):
+    FakeCloud.seen = []
+    server = HTTPServer(("127.0.0.1", 0), FakeCloud)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    try:
+        r = ComfyUIRenderer(settings(f"http://127.0.0.1:{server.server_port}"))
+        r.cloud, r.api = True, f"{r.base}/api"  # what https://cloud.comfy.org selects automatically
+        r.headers = {"X-API-Key": "secret"}
+        path, _ = r.render("x", tmp_path / "c.jpg", seed=1)
+    finally:
+        server.shutdown()
+    assert Image.open(path).size == (1080, 1350)
+    keys = dict((p.split("?")[0], k) for p, k in FakeCloud.seen)
+    assert keys["/api/prompt"] == keys["/api/jobs/job1"] == keys["/api/view"] == "secret"
+    assert keys["/signed/abc.png"] is None
+
+
+def test_cloud_url_selects_api_prefix():
+    r = ComfyUIRenderer(RenderSettings(url="https://cloud.comfy.org", api_key="k"))
+    assert r.cloud and r.api == "https://cloud.comfy.org/api" and r.headers == {"X-API-Key": "k"}
